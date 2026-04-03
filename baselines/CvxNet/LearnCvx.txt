@@ -1,0 +1,46 @@
+Great place to start is to treat CVXNet as:
+`image/depth -> latent code -> convex-part parameters -> occupancy on query points`.
+
+Read Order
+1. /home/data/School/CvxNet/tensorflow_graphics/projects/cvxnet/train.py:37
+2. /home/data/School/CvxNet/tensorflow_graphics/projects/cvxnet/lib/datasets.py:29
+3. /home/data/School/CvxNet/tensorflow_graphics/projects/cvxnet/lib/models.py:32
+4. /home/data/School/CvxNet/tensorflow_graphics/projects/cvxnet/lib/resnet.py:24
+5. /home/data/School/CvxNet/tensorflow_graphics/projects/cvxnet/eval.py:38
+6. /home/data/School/CvxNet/tensorflow_graphics/projects/cvxnet/lib/utils.py:122
+7. /home/data/School/CvxNet/tensorflow_graphics/projects/cvxnet/lib/libmise/mise.pyx:33
+
+Training Flow
+- Entrypoint is main() in train.py:37.
+- It builds dataset via get_dataset(..., "train", ...) in train.py:45.
+- It builds model via models.get_model in train.py:50.
+- Loss/op graph comes from compute_loss(..., training=True) in lib/models.py:66.
+- Then a TF1 monitored session runs the loop and writes checkpoints/summaries in train.py:67.
+
+Dataset Pipeline
+- TFRecords are parsed in _parser in lib/datasets.py:57.
+- Training samples random RGB view + point subsets in _sampler in lib/datasets.py:81.
+- Output batch dict keys are image, depth, point, point_label, name in lib/datasets.py:128.
+
+Model Internals
+- Main class is MultiConvexNet in lib/models.py:32.
+- Encoder is ResNet18 + MLP decoder into one long parameter vector in lib/models.py:59.
+- That vector is split into per-part blend terms, translations, and hyperplane params in _split_params in lib/models.py:173.
+- Geometry core is MultiConvexUnit.call in lib/models.py:238:
+  - computes signed distances to many half-spaces,
+  - approximates convex intersection with logsumexp,
+  - unions parts by max over part indicators.
+
+Losses (what drives learning)
+- Combined in compute_loss in lib/models.py:105.
+- sample_loss: occupancy fit on sampled points in lib/models.py:186.
+- bbx_loss: encourages each part center near interior points in lib/models.py:202.
+- overlap_loss: penalizes too much part overlap in lib/models.py:213.
+- balance_loss: encourages multiple parts to be active in lib/models.py:217.
+
+Eval + Mesh Extraction
+- Eval loop in eval.py:70.
+- IoU comes from thresholding predicted occupancy in lib/models.py:130.
+- Mesh extraction uses adaptive grid (MISE) in utils.extract_mesh in lib/utils.py:122, backed by Cython MISE class in lib/libmise/mise.pyx:33.
+
+If you want, next I can do a line-by-line walkthrough of just compute_loss() and MultiConvexUnit.call() since those are the two most important functions.

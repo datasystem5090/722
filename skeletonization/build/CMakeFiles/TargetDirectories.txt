@@ -1,0 +1,3 @@
+/workspace/skeletonization/build/CMakeFiles/skel.dir
+/workspace/skeletonization/build/CMakeFiles/edit_cache.dir
+/workspace/skeletonization/build/CMakeFiles/rebuild_cache.dir
